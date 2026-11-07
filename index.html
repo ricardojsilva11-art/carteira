@@ -879,7 +879,7 @@ const lblData = d => d.slice(8, 10) + "/" + d.slice(5, 7) + "/" + d.slice(2, 4);
 /* ---------- navegação ---------- */
 let VIEW = "painel", ARG = "";
 function rota(){ const h = (location.hash || "#painel").slice(1).split("/"); if (ALIAS[h[0]]) h[0] = ALIAS[h[0]]; VIEW = VIEWS.some(v => v[0] === h[0]) ? h[0] : "painel"; fecharMais && fecharMais(); ARG = decodeURIComponent(h.slice(1).join("/") || ""); render(); window.scrollTo(0, 0); }
-window.addEventListener("hashchange", rota);
+window.addEventListener("hashchange", () => { if (location.hash.startsWith("#ligar/")) ligarPorLigacao(); else rota(); });
 function navs(){
   const vis = VIEWS.filter(v => !ocultos().includes(v[0]) || VIEW === v[0]), PRINC = ["painel","posicoes","ativos","movimentos","dividendos","analises"];
   const lnk = v => `<a href="#${v[0]}" class="${VIEW === v[0] ? "on" : ""}" ${VIEW === v[0] ? 'aria-current="page"' : ""}><svg class="i"><use href="#${v[2]}"/></svg>${v[1]}</a>`;
@@ -2124,9 +2124,10 @@ function vDefinicoes(m){
   <div class="card f1" style="display:flex;flex-direction:column;gap:14px">
     <h2 style="margin:0">Sincronização PC ↔ iPhone</h2>
     <label class="f">Endereço do servidor<input class="in" id="dServer" value="${esc(L.server)}" placeholder="https://carteira-api…workers.dev"></label>
-    <label class="f">Código pessoal (o mesmo no PC e no iPhone)<div style="display:flex;gap:8px"><input class="in mono" id="dCode" value="${esc(L.code)}" placeholder="mínimo 12 caracteres" autocomplete="off"><button class="btn" type="button" onclick="gerarCodigo()">Gerar</button></div></label>
+    <label class="f">Código pessoal (o mesmo no PC e no iPhone)<div style="display:flex;gap:8px"><input class="in mono" id="dCode" value="${esc(L.code)}" placeholder="mínimo 12 caracteres" autocomplete="off"><button class="btn" type="button" onclick="if(!L.code||confirm('Gerar um código NOVO?\n\nUm código novo começa vazio. Se queres ver os dados do PC ou do telemóvel, não geres: copia o código de lá (ou usa «Ligar outro aparelho»).'))gerarCodigo()">Gerar</button></div></label>
     <p class="muted" style="font-size:13px;margin:0;line-height:1.5">O código é a chave dos teus dados: quem o tiver vê a carteira. Guarda-o num sítio seguro e usa o mesmo no iPhone.</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn pri" onclick="guardarLigacao()">Guardar e sincronizar</button>${L.code ? `<button class="btn" onclick="copiar(L.code)">Copiar código</button>` : ""}<span id="syncStatus" class="status"><i></i></span></div>
+    ${L.server && L.code ? `<div style="padding:14px;border-radius:12px;background:var(--acc-soft);display:flex;flex-direction:column;gap:10px"><b style="font-size:14px">Ligar outro aparelho (tablet, telemóvel novo)</b><span class="muted2" style="font-size:13px;line-height:1.5">Envia esta ligação para o outro aparelho (por email, WhatsApp ou Notas) e abre-a lá. Fica configurado sozinho com o mesmo servidor e código, sem copiar nada à mão. Quem tiver a ligação vê a carteira: não a partilhes com mais ninguém.</span><div class="hrow">${navigator.share ? `<button class="btn sm pri" onclick="partilharLigacao()">Enviar ligação</button>` : ""}<button class="btn sm" onclick="copiar(ligacaoAparelho())">Copiar ligação</button></div></div>` : ""}
   </div>
   ${notifBloco()}
   </div><div class="row">
@@ -2175,8 +2176,29 @@ async function guardarLigacao(){
   if (c && c.length < 12) return toast("O código precisa de pelo menos 12 caracteres.");
   L = Object.assign({}, L, {server:s, code:c}); store.set("cart.local", L);
   toast("A sincronizar…");
-  const ok = await sync(); if (ok){ toast("Ligado e sincronizado."); atualizarPrecos(true); }
+  const ok = await sync();
+  if (ok){ avisoLigacao(); atualizarPrecos(true); } else toast("Não sincronizou: " + syncState.msg, 6000);
   render();
+}
+/* diz quantos movimentos vieram e avisa quando o código não tem dados no servidor */
+function avisoLigacao(){
+  const n = vivos("ops").length;
+  toast(n ? `Ligado e sincronizado: ${n} movimento${n === 1 ? "" : "s"}.` : "Ligado, mas este código ainda não tem movimentos no servidor. Se tens dados noutro aparelho, o código é diferente: usa «Ligar outro aparelho» nesse aparelho.", n ? 3500 : 9000);
+}
+const ligacaoAparelho = () => location.origin + location.pathname + "#ligar/" + btoa(unescape(encodeURIComponent(JSON.stringify({s:L.server, c:L.code})))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+function partilharLigacao(){ navigator.share({title:"Carteira", text:"Abre no outro aparelho para ligar a Carteira:", url:ligacaoAparelho()}).catch(() => {}); }
+/* aberto a partir da ligação de outro aparelho: configura servidor e código e sincroniza */
+async function ligarPorLigacao(){
+  const h = location.hash; if (!h.startsWith("#ligar/")) return false;
+  history.replaceState(null, "", location.pathname + "#painel");
+  let d; try{ d = JSON.parse(decodeURIComponent(escape(atob(h.slice(7).replace(/-/g, "+").replace(/_/g, "/"))))); }catch(e){ toast("Ligação inválida. Copia-a outra vez no outro aparelho.", 6000); return true; }
+  if (!d || !d.s || !d.c || String(d.c).length < 12){ toast("Ligação incompleta. Copia-a outra vez no outro aparelho.", 6000); return true; }
+  if (L.code && L.code !== d.c && vivos("ops").length && !confirm("Este aparelho já está ligado a outro código com dados. Mudar para o código da ligação?\n\nOs movimentos deste aparelho são juntados aos do outro.")) return true;
+  L = Object.assign({}, L, {server:String(d.s).trim(), code:String(d.c).trim()}); store.set("cart.local", L);
+  toast("A ligar este aparelho…");
+  for (let i = 0; syncing && i < 60; i++) await new Promise(r => setTimeout(r, 500));
+  if (await sync()){ avisoLigacao(); atualizarPrecos(true); } else toast("Não sincronizou: " + syncState.msg, 6000);
+  render(); return true;
 }
 function setTema(t){ L.tema = t; store.set("cart.local", L); render(); }
 function copiar(t){ navigator.clipboard.writeText(t).then(() => toast("Copiado."), () => toast("Não foi possível copiar.")); }
@@ -2715,6 +2737,7 @@ aplicarTema(); ajustarPriv();
 if (store.get("cart.menuMin", false)) document.body.classList.add("menu-min");
 new MutationObserver(() => ativarMinimizar($("#main"))).observe($("#main"), {childList:true, subtree:true});
 rota();
+ligarPorLigacao();
 estadoNotif().then(() => { if (VIEW === "definicoes") render(); });
 if ("serviceWorker" in navigator) navigator.serviceWorker.getRegistration("./").then(r => r && r.update()).catch(() => {});
 if (L.code) sync().then(() => atualizarPrecos());
