@@ -384,6 +384,9 @@ dialog::backdrop{background:rgba(2,6,23,.6);backdrop-filter:blur(3px)}
 .srch{display:block}
 @media (min-width:901px){.btn.olho{display:none}}
 .sec-t{font-size:11.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--txt3);margin:26px 0 12px}
+@media (max-width:640px){.imp thead{display:none}.imp table,.imp tbody{display:block}.imp tr{display:grid;grid-template-columns:26px 1fr 1fr;grid-template-areas:"c d t" "c s s" "c n n" "c q v" "c a a";gap:6px 10px;padding:12px 10px;border-bottom:1px solid var(--line);align-items:center}.imp td{display:block;padding:0;border:0;min-width:0!important;text-align:left}
+.imp td:nth-child(1){grid-area:c;align-self:start}.imp td:nth-child(2){grid-area:d}.imp td:nth-child(3){grid-area:t;justify-self:end}.imp td:nth-child(4){grid-area:s}.imp td:nth-child(5){grid-area:n}.imp td:nth-child(6){grid-area:q}.imp td:nth-child(7){grid-area:v}.imp td:nth-child(8){grid-area:a}
+.imp td:nth-child(6)::before{content:"Qtd. ";color:var(--txt3);font-size:12px}.imp td input.in{width:100%!important;box-sizing:border-box}.imp td:nth-child(7) input.in{text-align:left!important}}
 </style>
 </head>
 <body>
@@ -1185,16 +1188,15 @@ const CORRETORAS = ["XTB","Degiro","Trading 212","Interactive Brokers","Revolut"
 const DICAS = {"Banco":"Extrato de operações sobre títulos ou extrato da carteira de títulos, em PDF. Se o PDF tiver palavra-passe, abre-o e usa Imprimir › Guardar como PDF antes de o enviar. Também podes enviar fotografias das páginas.", "Degiro":"Caixa de entrada › Transações e Conta › Exportar CSV (envia os dois: o de Transações traz as compras e vendas, o de Conta traz os dividendos).", "Trading 212":"Histórico › Exportar (CSV), com compras, vendas e dividendos.", "XTB":"No xStation 5 (no computador ou em xstation5.xtb.com): separador Histórico, escolhe as datas desde a abertura da conta e exporta para Excel (.xlsx). Envia o ficheiro inteiro: a app usa só as operações de caixa, por isso não duplica nada. Os extratos mensais em PDF também servem.", "Interactive Brokers":"Relatórios › Extratos › Atividade › CSV.", "Revolut":"Investimentos › … › Documentos › Extrato da conta (CSV ou PDF).", "Trade Republic":"Perfil › Atividade › extratos em PDF (podes enviar vários).", "Lightyear":"Conta › Extratos › CSV.", "Outra":"Qualquer extrato em CSV, Excel, PDF ou foto legível."};
 let IMP = [], impMeta = {};
 function abrirImport(){
-  if (!L.code) return toast("Liga primeiro o servidor nas Configurações.");
   let cor = store.get("cart.corretora", "XTB"); if (!CORRETORAS.includes(cor)) cor = "Banco";
   dlg(`<h3>Importar extrato da corretora</h3>
   <label class="f">Corretora<select class="in" id="iCor" onchange="store.set('cart.corretora', this.value); $('#iDica').textContent = DICAS[this.value] || ''">${CORRETORAS.map(c => `<option ${c === cor ? "selected" : ""}>${c}</option>`).join("")}</select></label>
   <p class="muted" id="iDica" style="font-size:13px;margin:-4px 0 0;line-height:1.5">${esc(DICAS[cor] || "")}</p>
   <label class="drop" id="iDrop"><svg class="i" style="width:28px;height:28px"><use href="#i-up"/></svg><span style="font-weight:600;color:var(--txt)">Arrasta aqui o extrato ou toca para escolher</span><span class="sub">CSV, Excel, PDF ou imagem · podes escolher vários ficheiros</span>
-  <input type="file" id="iFile" class="hide" multiple accept=".csv,.txt,.tsv,.xlsx,.xls,.pdf,image/png,image/jpeg,image/webp" onchange="lerExtratos(this.files)"></label>
+  <input type="file" id="iFile" class="hide" multiple accept=".csv,.txt,.tsv,.xlsx,.xls,.xlsm,.ods,.pdf,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,application/pdf,image/png,image/jpeg,image/webp" onchange="lerExtratos(this.files)"></label>
   <div id="iStat" class="muted" style="font-size:14px"></div>
-  <p class="muted" style="font-size:12px;margin:0;line-height:1.5">A IA lê o ficheiro e mostra-te os movimentos para confirmares antes de importar. Nada é guardado sem confirmares.</p>
-  <div class="acts"><button class="btn" onclick="fecharDlg()">Cancelar</button></div>`);
+  <p class="muted" style="font-size:12px;margin:0;line-height:1.5">Folhas de Excel ou CSV com colunas como Ativo/Símbolo, Quantidade e Total (ou Preço) são lidas diretamente. Os outros extratos são lidos pela IA${L.code ? "" : " (precisa do servidor ligado nas Configurações)"}. Vês sempre os movimentos para confirmar antes de importar; nada é guardado sem confirmares.</p>
+  <div class="acts"><button class="btn" onclick="modeloExcel()"><svg class="i"><use href="#i-down"/></svg>Modelo Excel</button><button class="btn" onclick="fecharDlg()">Cancelar</button></div>`);
   const d = $("#iDrop");
   ["dragenter", "dragover"].forEach(ev => d.addEventListener(ev, e => { e.preventDefault(); d.classList.add("on"); }));
   ["dragleave", "drop"].forEach(ev => d.addEventListener(ev, e => { e.preventDefault(); d.classList.remove("on"); }));
@@ -1228,12 +1230,143 @@ async function ficheiroParaEnvio(f){
   if (/^image\//.test(f.type)) return {nome, mime:f.type, b64:await b64De(f)};
   throw new Error(`${nome}: formato não suportado.`);
 }
+/* ---------- folhas simples (Excel/CSV com cabeçalhos): lidas na app, sem IA ---------- */
+const semAc = s => String(s == null ? "" : s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\(.*?\)|[€$:*]/g, " ").replace(/\s+/g, " ").trim();
+const COLS_IMP = [   /* a ordem conta: o primeiro padrão que encaixa ganha */
+  ["data", /^(data|date|dia|data (de )?(compra|operacao|execucao|negocio|aquisicao)|trade date)$/],
+  ["tipo", /^(tipo|operacao|type|side|movimento|tipo de (operacao|movimento)|compra ?\/ ?venda)$/],
+  ["isin", /^isin$/],
+  ["imposto", /^(imposto|imposto retido|retencao|withholding|tax)/],
+  ["vm", /^(valor (atual|de mercado|actual)|market value|valor hoje)/],
+  ["preco", /^(preco|price|pm|cotacao)( (medio|unitario|por unidade|de compra|medio de compra|de aquisicao|unit|avg|average|em eur|eur))*$|^(avg|average) (price|cost)|^custo medio/],
+  ["total", /^(total|valor|montante|amount|investido|valor investido|custo|custo total|custo de aquisicao|valor (de compra|pago|total|liquido|bruto)|total (investido|pago|eur|em eur))$/],
+  ["qtd", /^(quantidade|qtd|qty|quantity|unidades|n(r|o|º)? ?(de )?(acoes|unidades|titulos)|acoes|shares|units|volume|titulos)$/],
+  ["sym", /^(ticker|simbolo|symbol|codigo|codigo yahoo|yahoo|simbolo \(yahoo\)|ativo|instrumento|titulo)$/],
+  ["nome", /^(nome|name|descricao|empresa|designacao|nome do ativo|produto)$/],
+  ["corretora", /^(corretora|broker|conta|plataforma|banco)$/],
+  ["moeda", /^(moeda|currency|divisa)$/],
+  ["nota", /^(nota|notas|obs|observacoes|comentario)$/]
+];
+function dataImp(v){
+  if (v instanceof Date && !isNaN(v)) return new Date(v.getTime() - v.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+  if (typeof v === "number" && v > 20000 && v < 80000){ const d = new Date(Math.round((v - 25569) * 864e5)); return d.toISOString().slice(0, 10); }
+  const s = String(v == null ? "" : v).trim(); let m;
+  if ((m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/))) return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
+  if ((m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})/))){ const y = m[3].length === 2 ? "20" + m[3] : m[3]; return `${y}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`; }
+  return "";
+}
+const numImp = v => typeof v === "number" ? v : num(String(v == null ? "" : v).replace(/[€$£%]|eur|usd/gi, ""));
+function tipoImp(v){
+  const s = semAc(v); if (!s) return "compra";
+  if (/^(c|compra|buy|b|aquisicao|subscricao|reforco)/.test(s)) return "compra";
+  if (/^(v|venda|sell|s|alienacao|resgate)/.test(s)) return "venda";
+  if (/divid/.test(s)) return "dividendo";
+  return "";
+}
+/* devolve {itens, avisos} ou null se a folha não tiver colunas reconhecíveis */
+function lerFolhaSimples(linhas, corretora){
+  for (let r = 0; r < Math.min(linhas.length, 20); r++){
+    const cab = (linhas[r] || []).map(semAc), col = {};
+    cab.forEach((c, i) => { if (!c) return; const k = (COLS_IMP.find(([key, re]) => re.test(c) && col[key] == null) || [])[0]; if (k) col[k] = i; });
+    if (col.sym == null && col.nome != null && col.isin == null){ /* só nome: serve, a app procura o símbolo */ }
+    if ((col.sym == null && col.nome == null && col.isin == null) || col.qtd == null || (col.total == null && col.preco == null && col.vm == null)) continue;
+    const itens = [], ign = [];
+    linhas.slice(r + 1).forEach((l, k) => {
+      if (!l || !l.some(x => String(x == null ? "" : x).trim())) return;
+      const g = key => col[key] == null ? "" : l[col[key]];
+      const tipo = col.tipo == null ? "compra" : tipoImp(g("tipo"));
+      if (!tipo){ ign.push(k); return; }
+      const qtd = Math.abs(numImp(g("qtd"))), preco = numImp(g("preco")), moeda = String(g("moeda") || "").trim().toUpperCase() || "EUR";
+      let total = Math.abs(numImp(g("total"))), aviso = [];
+      if (!(total > 0) && preco > 0 && qtd > 0){ total = preco * qtd; aviso.push("total calculado: quantidade × preço"); }
+      if (!(total > 0) && numImp(g("vm")) > 0){ total = Math.abs(numImp(g("vm"))); aviso.push("sem custo de compra: usei o valor de mercado, corrige se souberes o custo"); }
+      if (total > 0 && moeda !== "EUR" && moeda !== "€"){ const fx = fxAgora(moeda); if (isFinite(fx)){ total *= fx; aviso.push(`convertido de ${moeda} ao câmbio de hoje`); } else aviso.push(`valor em ${moeda}: escreve o total em euros`); }
+      let data = dataImp(g("data"));
+      if (!data){ data = hoje(); aviso.push("sem data na folha: usei hoje, corrige a data da compra"); }
+      if (data > hoje()){ data = hoje(); aviso.push("data futura corrigida para hoje"); }
+      /* «Ativo» pode ter o ticker (AAPL, VWCE.DE) ou o nome (Apple): um nome vai para a pesquisa do símbolo */
+      const cru = String(g("sym") || "").trim(), pareceTicker = /^[A-Z0-9][A-Z0-9.\-=^]{0,14}$/.test(cru);
+      const sym = pareceTicker ? cru : "";
+      const nome = String(g("nome") || "").trim() || (pareceTicker ? "" : cru);
+      if (!sym && !nome && !g("isin")){ ign.push(k); return; }
+      if (!sym && !L.code) aviso.push("escreve o símbolo do Yahoo (ex.: AAPL)");
+      if (tipo !== "dividendo" && !(qtd > 0)){ ign.push(k); return; }
+      itens.push({tipo, data, sym, nome:nome || (ativo(sym) || {}).nome || sym, isin:String(g("isin") || "").trim(), qtd:tipo === "dividendo" ? 0 : qtd, total:+(+total || 0).toFixed(2), imposto:Math.abs(numImp(g("imposto"))) || 0, corretora:String(g("corretora") || "").trim() || corretora, aviso:aviso.join("; "), local:true});
+    });
+    return {itens, ignorados:ign.length};
+  }
+  return null;
+}
+async function linhasDe(f){
+  const ext = (f.name.split(".").pop() || "").toLowerCase();
+  await carregarXLSX();
+  const wb = ["xlsx","xls","xlsm","ods"].includes(ext) ? XLSX.read(new Uint8Array(await f.arrayBuffer()), {type:"array", cellDates:true}) : XLSX.read(await textoDe(f), {type:"string", raw:true});
+  const out = [];
+  wb.SheetNames.forEach(n => out.push(XLSX.utils.sheet_to_json(wb.Sheets[n], {header:1, raw:true, defval:""})));
+  return out;
+}
+/* completa símbolos em falta (ou sem bolsa, ex.: VWCE → VWCE.DE) com a pesquisa do Yahoo */
+async function completarSimbolos(itens, st){
+  if (!L.code) return;
+  const cache = {};
+  for (const x of itens){
+    const conhecido = x.sym && (ativo(x.sym) || P.precos[x.sym]);
+    if (conhecido) continue;
+    const q = x.sym || x.isin || x.nome; if (!q) continue;
+    if (!(q in cache)){
+      st.innerHTML = `<span class="spin" aria-hidden="true"></span> A procurar o símbolo de ${esc(q)}…`;
+      try{ cache[q] = (await api("/api/pesquisa", {q})).res || []; }catch(e){ cache[q] = []; }
+    }
+    const res = cache[q]; if (!res.length){ if (!x.sym) x.aviso = (x.aviso ? x.aviso + "; " : "") + "escreve o símbolo do Yahoo"; continue; }
+    const igual = res.find(r => r.sym === x.sym);
+    const escolha = igual || res.find(r => x.sym && r.sym.split(".")[0] === x.sym) || (!x.sym ? res[0] : null);
+    if (escolha){
+      if (escolha.sym !== x.sym) x.aviso = (x.aviso ? x.aviso + "; " : "") + `símbolo encontrado: ${escolha.sym} (${escolha.bolsa || escolha.nome}), confirma`;
+      x.sym = escolha.sym; if (!x.nome || x.nome === q) x.nome = escolha.nome; x.tipoY = escolha.tipoY; x.setorY = escolha.setorY; x.industriaY = escolha.industriaY;
+    } else x.aviso = (x.aviso ? x.aviso + "; " : "") + "símbolo não encontrado no Yahoo, confirma";
+  }
+}
+async function modeloExcel(){
+  try{
+    await carregarXLSX();
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet([["Data","Tipo","Símbolo","Nome","Quantidade","Total (€)","Preço por unidade","Moeda","Corretora","Imposto retido (€)","Nota"]]);
+    ws["!cols"] = [12, 10, 12, 26, 12, 12, 16, 8, 12, 16, 20].map(w => ({wch:w}));
+    XLSX.utils.book_append_sheet(wb, ws, "Movimentos");
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
+      ["Como preencher"], [""],
+      ["Uma linha por compra, venda ou dividendo. Só são obrigatórios: Símbolo (ou Nome), Quantidade e Total ou Preço por unidade."],
+      ["Data: dd/mm/aaaa. Sem data, a app usa o dia de hoje e pede-te para confirmar."],
+      ["Tipo: Compra, Venda ou Dividendo. Vazio = Compra."],
+      ["Símbolo: o do Yahoo Finance (ex.: AAPL, VWCE.DE, IWDA.AS, BTC-USD). Se só puseres o nome, a app procura o símbolo."],
+      ["Total (€): o que pagaste com comissões (compras), o que recebeste (vendas) ou o líquido (dividendos)."],
+      ["Preço por unidade: usado só se não houver Total. Com Moeda diferente de EUR, a app converte ao câmbio de hoje."],
+      ["Para pôr só o que tens hoje, uma linha por ativo com a quantidade e o custo total chega."]
+    ]), "Instruções");
+    XLSX.writeFile(wb, "carteira-modelo.xlsx");
+  }catch(e){ toast(e.message, 5000); }
+}
 async function lerExtratos(files){
   files = [...(files || [])]; if (!files.length) return;
   const st = $("#iStat"), cor = $("#iCor").value;
   const todos = []; let meta = {corretora:cor, resumo:[], ignorados:[]};
   for (let i = 0; i < files.length; i++){
-    st.innerHTML = `<span class="spin" aria-hidden="true"></span> A ler ${esc(files[i].name)}${files.length > 1 ? ` (${i + 1} de ${files.length})` : ""}… pode demorar 1 a 2 minutos.`;
+    st.innerHTML = `<span class="spin" aria-hidden="true"></span> A ler ${esc(files[i].name)}${files.length > 1 ? ` (${i + 1} de ${files.length})` : ""}…`;
+    const ext = (files[i].name.split(".").pop() || "").toLowerCase();
+    if (["xlsx","xls","xlsm","ods","csv","txt","tsv"].includes(ext)){
+      try{
+        const folhas = await linhasDe(files[i]); let achou = null;
+        for (const fl of folhas){ const r = lerFolhaSimples(fl, cor); if (r && r.itens.length){ achou = r; break; } }
+        if (achou){
+          await completarSimbolos(achou.itens, st);
+          todos.push(...achou.itens);
+          if (achou.ignorados) meta.ignorados.push(`${achou.ignorados} linha${achou.ignorados === 1 ? "" : "s"} sem dados suficientes ficou de fora.`);
+          continue;
+        }
+      }catch(e){ if (!L.code){ st.innerHTML = `<span class="down">${esc(e.message)}</span>`; return; } }
+      if (!L.code){ st.innerHTML = `<span class="down">Não reconheci as colunas de ${esc(files[i].name)}. Usa o «Modelo Excel» (precisa de colunas como Símbolo, Quantidade e Total) ou liga o servidor nas Configurações para a IA ler o extrato.</span>`; return; }
+    } else if (!L.code){ st.innerHTML = `<span class="down">Para ler PDF ou imagens liga primeiro o servidor nas Configurações.</span>`; return; }
+    st.innerHTML = `<span class="spin" aria-hidden="true"></span> A IA está a ler ${esc(files[i].name)}${files.length > 1 ? ` (${i + 1} de ${files.length})` : ""}… pode demorar 1 a 2 minutos.`;
     try{
       const r = await api("/api/importar", {ficheiro:await ficheiroParaEnvio(files[i]), corretora:cor}, 300000);
       todos.push(...(r.itens || []));
@@ -1241,7 +1374,7 @@ async function lerExtratos(files){
       if (r.corretora) meta.corretora = r.corretora;
     }catch(e){ st.innerHTML = `<span class="down">${esc(e.message)}</span>`; if (!todos.length) return; }
   }
-  if (!todos.length){ st.innerHTML = `<span class="down">Não encontrei compras, vendas nem dividendos neste ficheiro.</span>`; return; }
+  if (!todos.length){ st.innerHTML = `<span class="down">Não encontrei compras, vendas nem dividendos neste ficheiro. Se for uma folha tua, usa o «Modelo Excel» ou põe cabeçalhos como Símbolo, Quantidade e Total.</span>`; return; }
   revisao(todos, meta);
 }
 function eDuplicado(x){
@@ -1252,11 +1385,12 @@ function revisao(itens, meta){
   IMP = itens.sort((a, b) => a.data.localeCompare(b.data)).map((x, i) => Object.assign({}, x, {i, dup:x.sym ? eDuplicado(x) : false}));
   IMP.forEach(x => x.sel = !x.dup && !!x.sym && x.total > 0 && (x.tipo === "dividendo" || x.qtd > 0));
   const n = t => IMP.filter(x => x.tipo === t).length;
-  dlg(`<h3>Confirmar importação · ${esc(meta.corretora || "")}</h3>
+  const cors = [...new Set(IMP.map(x => x.corretora || meta.corretora).filter(Boolean))];
+  dlg(`<h3>Confirmar importação${cors.length ? " · " + esc(cors.join(", ")) : ""}</h3>
   <p class="muted2" style="margin:0;font-size:14px;line-height:1.5">${n("compra")} compras, ${n("venda")} vendas e ${n("dividendo")} dividendos encontrados.${IMP.some(x => x.dup) ? " Os que já existem na app ficam desmarcados." : ""} ${esc(meta.ignorados.join(" "))}</p>
   <div class="tbl imp" style="max-height:55vh;overflow:auto;border:1px solid var(--line);border-radius:10px"><table><thead><tr><th><input type="checkbox" aria-label="Selecionar todos" onchange="IMP.forEach(x=>x.sel=this.checked);document.querySelectorAll('[data-isel]').forEach(c=>c.checked=this.checked);impConta()" checked></th><th>Data</th><th>Tipo</th><th>Símbolo (Yahoo)</th><th>Ativo</th><th class="r">Qtd.</th><th class="r">Total €</th><th>Nota</th></tr></thead><tbody>
   ${IMP.map(x => `<tr class="${x.dup ? "dup" : ""}"><td><input type="checkbox" data-isel aria-label="Importar linha" ${x.sel ? "checked" : ""} onchange="IMP[${x.i}].sel=this.checked;impConta()"></td>
-    <td class="mono" style="white-space:nowrap">${dataPT(x.data)}</td>
+    <td><input type="date" class="in mono" style="width:140px" value="${esc(x.data)}" max="${hoje()}" aria-label="Data" onchange="IMP[${x.i}].data=this.value"></td>
     <td><span class="pill ${x.tipo === "venda" ? "down" : x.tipo === "compra" ? "up" : ""}">${x.tipo === "venda" ? "Venda" : x.tipo === "compra" ? "Compra" : "Dividendo"}</span></td>
     <td><input class="in mono" style="width:110px" value="${esc(x.sym)}" aria-label="Símbolo" onchange="IMP[${x.i}].sym=this.value.trim().toUpperCase()"></td>
     <td style="min-width:150px"><div style="font-size:13px">${esc(x.nome)}</div>${x.isin ? `<div class="sub">${esc(x.isin)}</div>` : ""}</td>
@@ -1270,11 +1404,15 @@ function revisao(itens, meta){
 function impConta(){ const b = $("#impOk"); if (b){ const n = IMP.filter(x => x.sel).length; b.textContent = `Importar ${n} movimento${n === 1 ? "" : "s"}`; b.disabled = !n; } }
 async function confirmarImport(){
   const sel = IMP.filter(x => x.sel);
-  const maus = sel.filter(x => !x.sym || !(x.total > 0) || (x.tipo !== "dividendo" && !(x.qtd > 0)));
-  if (maus.length) return toast(`${maus.length} linha(s) sem símbolo ou sem valor. Corrige ou desmarca.`, 4500);
+  const maus = sel.filter(x => !x.sym || !(x.total > 0) || (x.tipo !== "dividendo" && !(x.qtd > 0)) || !/^\d{4}-\d{2}-\d{2}$/.test(x.data || "") || x.data > hoje());
+  if (maus.length) return toast(`${maus.length} linha(s) sem símbolo, sem valor ou com data inválida. Corrige ou desmarca.`, 4500);
+  /* nenhuma venda pode ficar sem unidades */
+  const guarda = S.ops; S.ops = guarda.concat(sel.map((x, k) => ({id:"imp" + k, sym:x.sym, tipo:x.tipo, data:x.data, qtd:+x.qtd, total:+x.total})));
+  const f0 = FILTRO; FILTRO = ""; const semC = posicoes().filter(p => p.semCompra && sel.some(x => x.tipo === "venda" && x.sym === p.sym)).map(p => p.sym); FILTRO = f0; S.ops = guarda;
+  if (semC.length && !confirm(`As vendas de ${semC.join(", ")} ficam sem compras suficientes registadas. Importar mesmo assim? (Ficam assinaladas em «A rever» e não contam nos resultados.)`)) return;
   const now = Date.now(), novos = [];
   sel.forEach((x, k) => {
-    S.ops.push({id:uid() + k, criado:now + k, upd:now, sym:x.sym, tipo:x.tipo, data:x.data, qtd:x.tipo === "dividendo" ? 0 : +x.qtd, total:+(+x.total).toFixed(2), imposto:x.imposto || 0, origem:impMeta.corretora || "importado", nota:""});
+    S.ops.push({id:uid() + k, criado:now + k, upd:now, sym:x.sym, tipo:x.tipo, data:x.data, qtd:x.tipo === "dividendo" ? 0 : +x.qtd, total:+(+x.total).toFixed(2), imposto:x.imposto || 0, origem:x.corretora || impMeta.corretora || "importado", nota:""});
     const a = ativo(x.sym);
     if (!a && !novos.some(n => n.id === x.sym)){
       const tipoY = x.tipoY || "";
@@ -2149,7 +2287,7 @@ function vDefinicoes(m){
     <h2 style="margin:6px 0 0">Corretoras</h2>
     <ul class="legend">${corretoras().map(c => `<li><span>${esc(c)} <span class="sub">${vivos("ops").filter(o => corretoraDe(o) === c).length} movimentos</span></span><button class="btn sm" onclick="renomearCorretora('${esc(c)}')">Mudar nome</button></li>`).join("")}</ul>
     <h2 style="margin:6px 0 0">Os teus dados</h2>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="exportar()">Cópia completa (JSON)</button><button class="btn" onclick="exportarCSV()">Movimentos (CSV)</button><label class="btn" style="cursor:pointer">Importar cópia (JSON)<input type="file" accept="application/json,.json" class="hide" onchange="importar(this.files[0]);this.value=''"></label></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="exportar()">Cópia completa (JSON)</button><button class="btn" onclick="exportarCSV()">Movimentos (CSV)</button><label class="btn" style="cursor:pointer">Importar (JSON, Excel ou CSV)<input type="file" accept="application/json,.json,.xlsx,.xls,.csv,.ods,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" class="hide" onchange="importarQualquer(this.files);this.value=''"></label><button class="btn" onclick="modeloExcel()">Modelo Excel</button></div>
     <p class="muted" style="font-size:12.5px;margin:0;line-height:1.5">O CSV abre no Excel. A importação mostra primeiro o que muda e nunca apaga nada. «Cópia completa (JSON)» é o backup manual.</p>
     ${avisosIgn().length ? `<div class="hrow"><span class="muted" style="font-size:13px">${avisosIgn().length} aviso${avisosIgn().length > 1 ? "s" : ""} ignorado${avisosIgn().length > 1 ? "s" : ""} em «A rever»</span><button class="btn sm" onclick="reporAvisos()">Voltar a mostrar</button></div>` : ""}
     ${backupBloco()}
@@ -2269,6 +2407,11 @@ async function aplicarImport(){
   save(); fecharDlg(); render(); atualizarPrecos(true);
   toast(`${sel.length} movimento${sel.length === 1 ? "" : "s"} importado${sel.length === 1 ? "" : "s"}.`, 4000);
   PREV = null; COPIAS = null;
+}
+function importarQualquer(files){
+  const f = files && files[0]; if (!f) return;
+  if (/\.json$/i.test(f.name) || f.type === "application/json") return importar(f);
+  abrirImport(); lerExtratos(files);
 }
 function importar(f){
   if (!f) return; const r = new FileReader();
