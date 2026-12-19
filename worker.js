@@ -18,8 +18,41 @@
    Ligações: D1 «DB» (obrigatória). Segredo: ANTHROPIC_API_KEY (para a IA).
    Variáveis opcionais: MODEL (claude-sonnet-5-5), IA_LIMITE_DIA (40).
    ============================================================ */
-const CORS = {"access-control-allow-origin":"*", "access-control-allow-methods":"GET, POST, OPTIONS", "access-control-allow-headers":"content-type"};
-const json = (o, status = 200) => new Response(JSON.stringify(o), {status, headers:Object.assign({"content-type":"application/json; charset=utf-8"}, CORS)});
+/* ---------- segurança ----------
+   - CORS só para a app (GitHub Pages); outros sites não conseguem usar o servidor a partir do browser.
+   - Só códigos pessoais que já existem na base podem usar o servidor (variável PERMITIR_NOVOS=1 abre a porta temporariamente).
+   - Tentativas com códigos errados ficam limitadas por endereço IP (10 em 15 min → bloqueio de 1 h).
+   - Teto diário global de pedidos à IA (IA_LIMITE_GLOBAL, por omissão 120), além do limite por código. */
+const ORIGENS_BASE = ["https://ricardojsilva11-art.github.io"];
+let CORS = {"access-control-allow-origin":ORIGENS_BASE[0], "access-control-allow-methods":"GET, POST, OPTIONS", "access-control-allow-headers":"content-type", "access-control-max-age":"86400", "vary":"Origin"};
+function corsPara(req, env){
+  const lista = String(env.ORIGENS || "").split(",").map(s => s.trim()).filter(Boolean).concat(ORIGENS_BASE);
+  const o = req.headers.get("Origin") || "";
+  return Object.assign({}, CORS, {"access-control-allow-origin":lista.includes(o) ? o : lista[0]});
+}
+const SEGURANCA = {"x-content-type-options":"nosniff", "referrer-policy":"no-referrer", "x-frame-options":"DENY", "cache-control":"no-store", "strict-transport-security":"max-age=31536000; includeSubDomains"};
+const json = (o, status = 200) => new Response(JSON.stringify(o), {status, headers:Object.assign({"content-type":"application/json; charset=utf-8"}, SEGURANCA, CORS)});
+const MAX_CORPO = 25 * 1024 * 1024;     /* importação de extratos em PDF/imagem cabe à vontade */
+const FALHAS_JANELA = 15 * 60e3, FALHAS_MAX = 10, FALHAS_BLOQUEIO = 60 * 60e3;
+const ipDe = req => req.headers.get("CF-Connecting-IP") || "desconhecido";
+async function ipBloqueado(env, ip){
+  await ensure(env);
+  const r = await env.DB.prepare("SELECT ate FROM falhas WHERE ip = ?").bind(ip).first();
+  return !!(r && r.ate > Date.now());
+}
+async function registarFalhaIP(env, ip){
+  await ensure(env);
+  const agora = Date.now();
+  const r = await env.DB.prepare("SELECT n, desde FROM falhas WHERE ip = ?").bind(ip).first();
+  let n = 1, desde = agora;
+  if (r && agora - r.desde < FALHAS_JANELA){ n = r.n + 1; desde = r.desde; }
+  const ate = n >= FALHAS_MAX ? agora + FALHAS_BLOQUEIO : 0;
+  await env.DB.prepare("INSERT INTO falhas (ip, n, desde, ate) VALUES (?, ?, ?, ?) ON CONFLICT(ip) DO UPDATE SET n = excluded.n, desde = excluded.desde, ate = excluded.ate").bind(ip, ate ? 0 : n, ate ? agora : desde, ate).run();
+}
+async function codigoExiste(env, key){
+  await ensure(env);
+  return !!(await env.DB.prepare("SELECT 1 AS x FROM estado WHERE k = ?").bind(key).first());
+}
 const err = (msg, status) => Object.assign(new Error(msg), {status});
 const lisbonDay = (d = new Date()) => new Intl.DateTimeFormat("en-CA", {timeZone:"Europe/Lisbon"}).format(d);
 const SINGLES = ["sugestoes", "projIA"];
@@ -40,7 +73,8 @@ async function ensure(env){
     env.DB.prepare("CREATE TABLE IF NOT EXISTS cache (k TEXT PRIMARY KEY, v TEXT NOT NULL, t INTEGER NOT NULL)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS subs (endpoint TEXT PRIMARY KEY, k TEXT NOT NULL, sub TEXT NOT NULL, nome TEXT, upd INTEGER)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS enviados (id TEXT PRIMARY KEY, t INTEGER)"),
-    env.DB.prepare("CREATE TABLE IF NOT EXISTS copias (k TEXT NOT NULL, data TEXT NOT NULL, v TEXT NOT NULL, PRIMARY KEY (k, data))")
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS copias (k TEXT NOT NULL, data TEXT NOT NULL, v TEXT NOT NULL, PRIMARY KEY (k, data))"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS falhas (ip TEXT PRIMARY KEY, n INTEGER NOT NULL, desde INTEGER NOT NULL, ate INTEGER NOT NULL DEFAULT 0)")
   ]);
   ready = true;
 }
@@ -197,7 +231,7 @@ async function precos(env, body){
   }
   const obj = o => "{" + Object.entries(o).map(([k, v]) => JSON.stringify(k) + ":" + v).join(",") + "}";
   return new Response(`{"precos":${obj(outRaw)},"fx":${obj(Object.assign({EUR:'{"preco":1,"hist":[]}'}, fxRaw))},"erros":${JSON.stringify(erros)},"quando":${Date.now()}}`,
-    {headers:Object.assign({"content-type":"application/json; charset=utf-8"}, CORS)});
+    {headers:Object.assign({"content-type":"application/json; charset=utf-8"}, SEGURANCA, CORS)});
 }
 async function pesquisa(env, body){
   const q = String(body.q || "").trim().slice(0, 60);
@@ -289,7 +323,12 @@ async function limiteIA(env, key){
   const lim = +(env.IA_LIMITE_DIA || 40), ck = `ia:${key}:${lisbonDay()}`;
   const used = (await getVal(env, ck)) || 0;
   if (used >= lim) throw err(`Limite diário de análises com IA atingido (${lim}). Volta amanhã ou aumenta IA_LIMITE_DIA no servidor.`, 429);
+  /* teto global: protege a conta da Anthropic mesmo que alguém consiga vários códigos */
+  const limG = +(env.IA_LIMITE_GLOBAL || 120), cg = `ia:*:${lisbonDay()}`;
+  const usedG = (await getVal(env, cg)) || 0;
+  if (usedG >= limG) throw err(`Limite diário global de pedidos à IA atingido (${limG}). Volta amanhã ou aumenta IA_LIMITE_GLOBAL no servidor.`, 429);
   await putVal(env, ck, used + 1);
+  await putVal(env, cg, usedG + 1);
 }
 
 /* setor sem IA para ações e cripto (setores do Yahoo → português) */
@@ -901,16 +940,25 @@ export default {
   async scheduled(event, env, ctx){ ctx.waitUntil(tick(env)); },
   async fetch(req, env){
     const url = new URL(req.url);
+    CORS = corsPara(req, env);
     if (req.method === "OPTIONS") return new Response(null, {status:204, headers:CORS});
     try{
-      if (req.method === "GET") return json({ok:true, app:"carteira-api", versao:2, ia:!!env.ANTHROPIC_API_KEY, base:env.DB ? "D1" : "nenhuma"});
+      if (req.method === "GET") return json({ok:true, app:"carteira-api", versao:3, ia:!!env.ANTHROPIC_API_KEY, base:env.DB ? "D1" : "nenhuma"});
       if (req.method !== "POST") return json({error:"Método não suportado."}, 405);
+      if (+(req.headers.get("content-length") || 0) > MAX_CORPO) return json({error:"Pedido demasiado grande."}, 413);
+      const ip = ipDe(req);
+      if (await ipBloqueado(env, ip)) return json({error:"Demasiadas tentativas com códigos errados. Tenta daqui a 1 hora."}, 429);
       const body = await req.json().catch(() => null);
       if (!body) return json({error:"Pedido inválido."}, 400);
       const code = String(body.code || "").trim();
-      if (code.length < 12) return json({error:"Código pessoal inválido (mínimo 12 caracteres)."}, 401);
+      if (code.length < 12 || code.length > 200){ await registarFalhaIP(env, ip); return json({error:"Código pessoal inválido (mínimo 12 caracteres)."}, 401); }
       const key = "st:" + await sha(code);
       const p = url.pathname;
+      /* só códigos que já existem; um código novo só entra com PERMITIR_NOVOS=1 no servidor */
+      if (!(await codigoExiste(env, key)) && env.PERMITIR_NOVOS !== "1"){
+        await registarFalhaIP(env, ip);
+        return json({error:"Código pessoal não reconhecido neste servidor."}, 403);
+      }
 
       if (p === "/api/sync"){
         const stored = await getVal(env, key);

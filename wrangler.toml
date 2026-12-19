@@ -1,0 +1,18 @@
+# Servidor da Carteira (Cloudflare Worker "carteira-api").
+# Deploy automático pelo GitHub Actions (.github/workflows/deploy.yml) em cada push para main que mexa em worker.js.
+# keep_vars mantém as variáveis definidas no painel (MODEL, IA_LIMITE_DIA, IA_LIMITE_GLOBAL, ORIGENS, PERMITIR_NOVOS);
+# os segredos (ANTHROPIC_API_KEY) nunca são tocados pelo deploy.
+name = "carteira-api"
+main = "worker.js"
+compatibility_date = "2026-10-30"
+workers_dev = true
+keep_vars = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "carteira"
+database_id = "47cbbac8-c6c3-4a3e-b61d-f2159a890396"
+
+# notificações automáticas e resumo de domingo
+[triggers]
+crons = ["*/15 * * * *"]

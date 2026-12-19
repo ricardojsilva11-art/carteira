@@ -42,6 +42,19 @@ App pessoal para acompanhar investimentos (ações, ETFs, REITs e cripto), sincr
 
 Abrir `https://carteira-api.<subdomínio>.workers.dev` no browser deve mostrar `"ok":true` e `"ia":true`.
 
+### Deploy automático
+
+Cada push para `main` que mexa em `worker.js` publica o servidor pelo GitHub Actions (`.github/workflows/deploy.yml`, configuração em `wrangler.toml`).
+Precisa, uma vez, dos segredos do repositório `CLOUDFLARE_API_TOKEN` (modelo «Edit Cloudflare Workers») e `CLOUDFLARE_ACCOUNT_ID` (Settings › Secrets and variables › Actions). Sem eles o deploy é saltado.
+
+### Segurança do servidor
+
+- Só os códigos pessoais que já existem na base são aceites. Para usar um código novo (por exemplo depois de «Gerar»), põe a variável `PERMITIR_NOVOS` = `1`, sincroniza uma vez e apaga a variável.
+- 10 tentativas com códigos errados em 15 minutos bloqueiam esse endereço IP durante 1 hora.
+- Teto diário global de pedidos à IA: `IA_LIMITE_GLOBAL` (por omissão 120), além do limite por código (`IA_LIMITE_DIA`).
+- CORS só para `https://ricardojsilva11-art.github.io` (outras origens: variável `ORIGENS`, separadas por vírgulas).
+- Pedidos com mais de 25 MB são recusados; todas as respostas levam cabeçalhos de segurança e `no-store`.
+
 ## Na app
 
 Definições › endereço do servidor e código pessoal (botão «Gerar»). Usa o mesmo código no PC e no iPhone.
