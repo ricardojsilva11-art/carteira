@@ -117,6 +117,15 @@ main.pg-in{animation:pgin .26s ease both}
 .chgx svg.i{width:14px;height:14px}
 @media (max-width:600px){.kx-v{font-size:21px}.kx{padding:14px}.kx-ico{width:30px;height:30px}}
 select.in.sel-sm{min-height:34px;height:34px;width:auto;padding:0 30px 0 12px;font-size:13px;border-radius:10px;background:var(--card2)}
+/* favoritos */
+.fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px;margin-bottom:22px}
+.fav{display:flex;flex-direction:column;gap:12px;min-width:0}
+.fav .ft{display:flex;justify-content:space-between;gap:12px;text-decoration:none;color:inherit}
+.fav .fn{min-width:0}.fav .fn .sub{overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.fav .fp{text-align:right;white-space:nowrap;font-weight:600}
+.fav .fv{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font-size:13px}
+.fav .fv span{display:block}.fav .fv span:first-child{color:var(--txt3);font-size:12px}
+.fav .fa{display:flex;gap:8px;flex-wrap:wrap}.fav .fa .btn{min-height:44px;flex:1 1 auto;padding:0 8px}
 /* faixa com os ativos */
 .watch{display:flex;gap:12px;overflow-x:auto;scrollbar-width:thin;padding-bottom:4px;scroll-snap-type:x proximity}
 .wcard{flex:0 0 250px;display:flex;align-items:center;gap:10px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg2);color:inherit;font:inherit;cursor:pointer;text-align:left;scroll-snap-align:start;transition:border-color .15s}
@@ -409,6 +418,7 @@ dialog::backdrop{background:rgba(2,6,23,.6);backdrop-filter:blur(3px)}
   <symbol id="i-right" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></symbol>
   <symbol id="i-side" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/></symbol>
   <symbol id="i-bell" viewBox="0 0 24 24"><path d="M10.27 21a2 2 0 0 0 3.46 0"/><path d="M3.26 15.33A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.67C19.41 13.96 18 12.5 18 8A6 6 0 0 0 6 8c0 4.5-1.41 5.96-2.74 7.33"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.75 5.57 6.15.9-4.45 4.33 1.05 6.12L12 17.03l-5.5 2.89 1.05-6.12L3.1 9.47l6.15-.9z"/></symbol>
   <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></symbol>
   <symbol id="i-eyeoff" viewBox="0 0 24 24"><path d="M10.73 5.08A10.4 10.4 0 0 1 12 5c7 0 10 7 10 7a13.2 13.2 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.5 13.5 0 0 0 2 12s3 7 10 7a9.7 9.7 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/><path d="M14.08 14.15A3 3 0 0 1 9.88 9.88"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
@@ -461,7 +471,7 @@ const COR_SETOR = {"Tecnologia":"#6EA8FE","Saúde":"#F27E9B","Financeiro":"#4FC1
 const TIPOS = ["Ação","ETF","REIT","Cripto","Obrigações","Fundo"];
 const COR_TIPO = {"Ação":"#4FC1B0","ETF":"#6EA8FE","REIT":"#B48CF2","Cripto":"#F7931A","Obrigações":"#9DB4FF","Fundo":"#E8D36A"};
 /* [id, nome, ícone, grupo] — «posicoes» é a Carteira (mantém o endereço antigo #posicoes) */
-const VIEWS = [["painel","Painel","i-painel","p"],["posicoes","Carteira","i-pos","p"],["ativos","Ativos","i-ativos","p"],["movimentos","Movimentações","i-mov","p"],["dividendos","Dividendos","i-div","p"],
+const VIEWS = [["painel","Painel","i-painel","p"],["posicoes","Carteira","i-pos","p"],["ativos","Ativos","i-ativos","p"],["favoritos","Favoritos","i-star","p"],["movimentos","Movimentações","i-mov","p"],["dividendos","Dividendos","i-div","p"],
   ["analises","Análises","i-an","a"],["exposicao","Exposição e plano","i-exp","a"],["analise","Análise de ativos","i-act","a"],["sugestoes","Sugestões IA","i-ia","a"],["simuladores","Simuladores","i-calc","a"],["definicoes","Configurações","i-def","c"]];
 const ALIAS = {carteira:"posicoes", movimentacoes:"movimentos", configuracoes:"definicoes", definicoes:"definicoes"};
 
@@ -884,15 +894,15 @@ let VIEW = "painel", ARG = "";
 function rota(){ const h = (location.hash || "#painel").slice(1).split("/"); if (ALIAS[h[0]]) h[0] = ALIAS[h[0]]; VIEW = VIEWS.some(v => v[0] === h[0]) ? h[0] : "painel"; fecharMais && fecharMais(); ARG = decodeURIComponent(h.slice(1).join("/") || ""); render(); window.scrollTo(0, 0); }
 window.addEventListener("hashchange", () => { if (location.hash.startsWith("#ligar/")) ligarPorLigacao(); else rota(); });
 function navs(){
-  const vis = VIEWS.filter(v => !ocultos().includes(v[0]) || VIEW === v[0]), PRINC = ["painel","posicoes","ativos","movimentos","dividendos","analises"];
+  const vis = VIEWS.filter(v => !ocultos().includes(v[0]) || VIEW === v[0]), PRINC = ["painel","posicoes","ativos","favoritos","movimentos","dividendos","analises"];
   const lnk = v => `<a href="#${v[0]}" class="${VIEW === v[0] ? "on" : ""}" ${VIEW === v[0] ? 'aria-current="page"' : ""}><svg class="i"><use href="#${v[2]}"/></svg>${v[1]}</a>`;
   const prim = vis.filter(v => PRINC.includes(v[0])), resto = vis.filter(v => !PRINC.includes(v[0]) && v[0] !== "definicoes"), def = vis.find(v => v[0] === "definicoes");
   $("#nav").innerHTML = prim.map(lnk).join("") + (resto.length ? `<details class="navmore ${resto.some(v => v[0] === VIEW) ? "on" : ""}"><summary aria-haspopup="true"><svg class="i"><use href="#i-more"/></svg>${esc((resto.find(v => v[0] === VIEW) || [, "Mais"])[1])}<svg class="i" style="width:13px;height:13px"><use href="#i-chev"/></svg></summary><div class="dd">${resto.map(lnk).join("")}</div></details>` : "") ;
   const dg = $("#topDef"); if (dg) dg.classList.toggle("on", VIEW === "definicoes");
   const mo = $("#nav .navmore"); if (mo){ const dd = mo.querySelector(".dd"); mo.addEventListener("toggle", () => { if (mo.open){ const r = mo.getBoundingClientRect(); dd.style.left = Math.min(r.left, innerWidth - 250) + "px"; } }); }
   const pv = $("#topPriv"); if (pv){ pv.classList.toggle("on", !!PRIV); pv.innerHTML = `<svg class="i"><use href="#${PRIV ? "i-eyeoff" : "i-eye"}"/></svg>`; pv.setAttribute("aria-label", PRIV ? "Mostrar valores" : "Ocultar valores"); pv.title = pv.getAttribute("aria-label"); pv.setAttribute("aria-pressed", String(!!PRIV)); }
-  const tab = ["painel","posicoes","movimentos","dividendos"].map(id => vis.find(v => v[0] === id)).filter(Boolean).slice(0, 4), naTab = tab.some(v => v[0] === VIEW);
-  $("#tabbar").innerHTML = tab.map(v => `<a href="#${v[0]}" class="${VIEW === v[0] ? "on" : ""}" ${VIEW === v[0] ? 'aria-current="page"' : ""}><svg class="i"><use href="#${v[2]}"/></svg>${v[0] === "movimentos" ? "Movimentos" : v[1]}</a>`).join("")
+  const tab = ["painel","posicoes","favoritos","movimentos","dividendos"].map(id => vis.find(v => v[0] === id)).filter(Boolean).slice(0, 5), naTab = tab.some(v => v[0] === VIEW);
+  $("#tabbar").innerHTML = tab.map(v => `<a href="#${v[0]}" aria-label="${v[1]}" class="${VIEW === v[0] ? "on" : ""}" ${VIEW === v[0] ? 'aria-current="page"' : ""}><svg class="i"><use href="#${v[2]}"/></svg>${v[0] === "movimentos" ? "Movim." : v[1]}</a>`).join("")
     + `<button type="button" class="${naTab ? "" : "on"}" onclick="abrirMais()" aria-haspopup="dialog"><svg class="i"><use href="#i-more"/></svg>${naTab ? "Mais" : esc((VIEWS.find(v => v[0] === VIEW) || [, "Mais"])[1].split(" ")[0])}</button>`;
 }
 document.addEventListener("click", e => { const mo = document.querySelector("#nav .navmore[open]"); if (mo && !mo.contains(e.target)) mo.open = false; });
@@ -908,7 +918,7 @@ function renderBg(){
   render();
 }
 /* separadores escondidos e janelas minimizadas: escolhas deste aparelho */
-const OPCIONAIS = [["ativos","Ativos"],["movimentos","Movimentações"],["dividendos","Dividendos"],["analises","Análises"],["exposicao","Exposição e plano"],["analise","Análise de ativos"],["sugestoes","Sugestões IA"],["simuladores","Simuladores"]];
+const OPCIONAIS = [["ativos","Ativos"],["favoritos","Favoritos"],["movimentos","Movimentações"],["dividendos","Dividendos"],["analises","Análises"],["exposicao","Exposição e plano"],["analise","Análise de ativos"],["sugestoes","Sugestões IA"],["simuladores","Simuladores"]];
 const ocultos = () => store.get("cart.ocultos", []);
 function alternarSeparador(v, mostrar){ const o = ocultos().filter(x => x !== v); if (!mostrar) o.push(v); store.set("cart.ocultos", o); render(); }
 function alternarMenu(){ const v = !document.body.classList.contains("menu-min"); document.body.classList.toggle("menu-min", v); store.set("cart.menuMin", v); const b = $("#btnMenu"); if (b) b.title = v ? "Expandir menu" : ""; setTimeout(() => Object.values(charts).forEach(c => c.resize()), 220); }
@@ -935,7 +945,7 @@ function ativarMinimizar(root){
 function render(){
   aplicarTema(); navs();
   const m = $("#main");
-  const f = {painel:vPainel, posicoes:vPosicoes, ativos:vAtivos, movimentos:vMovimentos, dividendos:vDividendos, analises:vAnalises, exposicao:vExposicao, analise:vAnalise, sugestoes:vSugestoes, simuladores:vSimuladores, definicoes:vDefinicoes}[VIEW];
+  const f = {painel:vPainel, posicoes:vPosicoes, ativos:vAtivos, favoritos:vFavoritos, movimentos:vMovimentos, dividendos:vDividendos, analises:vAnalises, exposicao:vExposicao, analise:vAnalise, sugestoes:vSugestoes, simuladores:vSimuladores, definicoes:vDefinicoes}[VIEW];
   f(m); footer();
   /* transição suave só quando se muda de página (não nas atualizações de fundo) */
   if (render._v !== VIEW){ render._v = VIEW; m.classList.remove("pg-in"); void m.offsetWidth; m.classList.add("pg-in"); }
@@ -1611,7 +1621,7 @@ function planoBloco(ps){
     </div>
     ${sug.length ? `<div class="warn" style="background:var(--up-bg);color:var(--txt);margin:0 0 12px"><strong>Para te aproximares da distribuição alvo, investe ${eur(A, 0)} assim:</strong><ul style="margin:6px 0 0;padding-left:18px;line-height:1.7">${sug.map(([s, v]) => `<li><span class="tk">${esc(s)}</span> — <span class="mono">${eur(v, 0)}</span></li>`).join("")}</ul></div>` : `<p class="muted" style="font-size:13px">Define a percentagem alvo de cada ativo (pode ser 0) para a app sugerir onde investir.</p>`}
     <div class="tbl"><table><thead><tr><th>Ativo</th><th class="r">Atual</th><th class="r">Alvo %</th><th class="r">Diferença</th></tr></thead><tbody>
-    ${linhas.map(s => { const p = ab.find(x => x.sym === s), at = p ? p.valor / tot : 0, av = al[s] != null ? +al[s] : null; return `<tr><td><span class="tk">${esc(s)}</span> <span class="sub">${esc(p ? p.tipo : "a seguir")}</span></td><td class="r mono">${pct(at)}</td><td class="r"><input class="in mono" style="width:80px;text-align:right;min-height:34px" inputmode="decimal" aria-label="Alvo para ${esc(s)}" value="${av != null ? String(av).replace(".", ",") : ""}" onchange="setAlvo('${esc(s)}', this.value)"></td><td class="r mono ${av != null ? tone(av / 100 - at) : ""}">${av != null ? (av / 100 - at >= 0 ? "+" : "−") + NF1.format(Math.abs(av - at * 100)) + " p.p." : ""}</td></tr>`; }).join("")}
+    ${linhas.map(s => { const p = ab.find(x => x.sym === s), at = p ? p.valor / tot : 0, av = al[s] != null ? +al[s] : null; return `<tr><td><span class="tk">${esc(s)}</span> <span class="sub">${esc(p ? p.tipo : "favorito")}</span></td><td class="r mono">${pct(at)}</td><td class="r"><input class="in mono" style="width:80px;text-align:right;min-height:34px" inputmode="decimal" aria-label="Alvo para ${esc(s)}" value="${av != null ? String(av).replace(".", ",") : ""}" onchange="setAlvo('${esc(s)}', this.value)"></td><td class="r mono ${av != null ? tone(av / 100 - at) : ""}">${av != null ? (av / 100 - at >= 0 ? "+" : "−") + NF1.format(Math.abs(av - at * 100)) + " p.p." : ""}</td></tr>`; }).join("")}
     </tbody></table></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px"><span class="mono ${Math.abs(soma - 100) < .5 ? "up" : "down"}" style="font-size:13px">Soma dos alvos: ${NF1.format(soma)}%</span><button class="btn sm" onclick="alvosAtuais()">Usar os pesos atuais</button>${soma ? `<button class="btn sm" onclick="setCfg('alvo', {})">Limpar</button>` : ""}</div>
   </div>`;
@@ -1895,7 +1905,7 @@ function notifBloco(){
       <label><span>Hora do resumo de domingo</span><input type="time" style="width:110px" value="${esc(c.resumoHora)}" onchange="setNotif('resumoHora', this.value)"></label>
     </div>
     <h2 style="margin:6px 0 0">Alertas de preço</h2>
-    ${al.length ? `<ul class="legend">${al.map(a => `<li><span><span class="tk">${esc(a.sym)}</span>&nbsp;${a.cond === "abaixo" ? "abaixo de" : "acima de"} <span class="mono">${esc(String(a.preco).replace(".", ","))}</span>${a.disparado ? ` <span class="pill up">disparou ${a.quando ? new Date(a.quando).toLocaleDateString("pt-PT") : ""}</span>` : ""}</span><span style="display:flex;gap:6px">${a.disparado ? `<button class="btn sm" onclick="reativarAlerta('${a.id}')">Reativar</button>` : ""}<button class="btn sm" onclick="apagarAlerta('${a.id}')" aria-label="Apagar alerta">Apagar</button></span></li>`).join("")}</ul>` : `<p class="muted" style="font-size:13px;margin:0">Cria alertas na Análise de cada ativo ou na lista «A seguir».</p>`}
+    ${al.length ? `<ul class="legend">${al.map(a => `<li><span><span class="tk">${esc(a.sym)}</span>&nbsp;${a.cond === "abaixo" ? "abaixo de" : "acima de"} <span class="mono">${esc(String(a.preco).replace(".", ","))}</span>${a.disparado ? ` <span class="pill up">disparou ${a.quando ? new Date(a.quando).toLocaleDateString("pt-PT") : ""}</span>` : ""}</span><span style="display:flex;gap:6px">${a.disparado ? `<button class="btn sm" onclick="reativarAlerta('${a.id}')">Reativar</button>` : ""}<button class="btn sm" onclick="apagarAlerta('${a.id}')" aria-label="Apagar alerta">Apagar</button></span></li>`).join("")}</ul>` : `<p class="muted" style="font-size:13px;margin:0">Cria alertas na Análise de cada ativo ou nos Favoritos.</p>`}
   </div>`;
 }
 function abrirAlerta(sym){
@@ -1915,26 +1925,56 @@ function guardarAlerta(sym){
 function reativarAlerta(id){ const a = vivos("alertas").find(x => x.id === id); if (a) upsert("alertas", Object.assign({}, a, {disparado:false, quando:null})); render(); }
 function apagarAlerta(id){ const a = vivos("alertas").find(x => x.id === id); if (a) upsert("alertas", Object.assign({}, a, {del:true})); render(); }
 
-/* ---------- LISTA «A SEGUIR» ---------- */
+/* ---------- FAVORITOS (coleção «seguir») ---------- */
 let PS = store.get("cart.pseg", {precos:{}, quando:0});
 const seguidos = () => vivos("seguir");
 const aSeguir = sym => seguidos().some(x => x.id === sym);
-function seguir(sym, nome){ const x = (S.seguir || []).find(y => y.id === sym); if (x && !x.del) upsert("seguir", Object.assign({}, x, {del:true})); else upsert("seguir", {id:sym, nome:nome || sym, del:false}); render(); }
+function seguir(sym, nome, tipoY){
+  const x = (S.seguir || []).find(y => y.id === sym);
+  if (x && !x.del){ upsert("seguir", Object.assign({}, x, {del:true})); toast(`${sym} saiu dos favoritos.`); }
+  else { upsert("seguir", {id:sym, nome:nome || sym, tipoY:tipoY || (x && x.tipoY) || "", del:false}); toast(`${sym} está nos favoritos.`); }
+  render();
+}
 async function atualizarSeguir(forcar){
   const syms = seguidos().map(x => x.id); if (!syms.length || !L.code) return;
-  if (!forcar && Date.now() - PS.quando < 4 * 60e3 && syms.every(s => PS.precos[s])) return;
-  try{ const j = await api("/api/precos", {symbols:syms, range:"1y"}); PS = {precos:j.precos, fx:j.fx, quando:Date.now()}; store.set("cart.pseg", PS); renderBg(); }catch(e){}
+  /* «syms» guarda o que já foi pedido: um ativo sem preço não repete o pedido sem parar */
+  if (!forcar && Date.now() - PS.quando < 4 * 60e3 && syms.every(s => (PS.syms || []).includes(s))) return;
+  if (atualizarSeguir.ocupado) return; atualizarSeguir.ocupado = true;
+  try{ const j = await api("/api/precos", {symbols:syms, range:"1y"}); PS = {precos:j.precos || {}, fx:j.fx, syms, quando:Date.now()}; store.set("cart.pseg", PS); atualizarSeguir.erro = ""; }
+  catch(e){ atualizarSeguir.erro = e.message; PS = Object.assign({}, PS, {syms, quando:Date.now()}); }
+  atualizarSeguir.ocupado = false;
+  if (VIEW === "favoritos") renderBg();
 }
 function varDias(p, d){ const h = (p && p.hist) || []; if (!h.length || !p.preco) return null; const lim = new Date(Date.now() - d * 864e5).toISOString().slice(0, 10); const b = [...h].reverse().find(x => x[0] <= lim); return b ? p.preco / b[1] - 1 : null; }
-function seguirBloco(){
-  const ls = seguidos(); if (!ls.length) return "";
+function grupoFav(x){ const t = x.tipoY || (PS.precos[x.id] || {}).tipoY || (ativo(x.id) || {}).tipoY || ""; return t === "ETF" || t === "MUTUALFUND" ? "ETFs" : t === "EQUITY" ? "Ações" : "Outros"; }
+function vFavoritos(m){
   setTimeout(() => atualizarSeguir(), 30);
-  return `<div class="card" style="margin-bottom:14px"><h2>A seguir</h2><div class="tbl"><table><thead><tr><th>Ativo</th><th class="r">Preço</th><th class="r">Hoje</th><th class="r">1 mês</th><th class="r">1 ano</th><th></th></tr></thead><tbody>
-  ${ls.map(x => { const p = PS.precos[x.id] || {}, vd = p.anterior ? p.preco / p.anterior - 1 : null, v1 = varDias(p, 31), v12 = varDias(p, 365);
-    return `<tr><td><a href="#analise/${encodeURIComponent(x.id)}" style="text-decoration:none;color:inherit"><span class="tk">${esc(x.id)}</span><div class="sub">${esc(p.nome || x.nome || "")}</div></a></td><td class="r mono">${fmtPreco(p.preco, p.moeda)}${p.sessao ? `<div class="sub">${esc(p.sessao)}</div>` : ""}</td><td class="r mono ${tone(vd)}">${vd != null ? pctS(vd) : "—"}</td><td class="r mono ${tone(v1)}">${v1 != null ? pctS(v1) : "—"}</td><td class="r mono ${tone(v12)}">${v12 != null ? pctS(v12) : "—"}</td>
-    <td class="r" style="white-space:nowrap"><button class="btn sm" onclick="abrirAlerta('${esc(x.id)}')" aria-label="Criar alerta para ${esc(x.id)}"><svg class="i"><use href="#i-bell"/></svg></button> <button class="btn sm" onclick="seguir('${esc(x.id)}')">Remover</button></td></tr>`; }).join("")}
-  </tbody></table></div></div>`;
+  const ls = seguidos(), naCart = new Set(posicoes().filter(p => p.qtd > 0).map(p => p.sym));
+  const v = (n, x) => `<div><span>${n}</span><span class="mono ${tone(x)}">${x != null ? pctS(x) : "—"}</span></div>`;
+  const card = x => { const p = PS.precos[x.id] || {}, id = esc(x.id);
+    return `<article class="card fav"><a class="ft" href="#analise/${encodeURIComponent(x.id)}"><span class="fn"><span class="tk">${id}</span>${naCart.has(x.id) ? ' <span class="pill">na carteira</span>' : ""}<span class="sub">${esc(p.nome || x.nome || "")}</span></span><span class="fp mono">${fmtPreco(p.preco, p.moeda)}</span></a>
+    <div class="fv">${v("Hoje", p.anterior ? p.preco / p.anterior - 1 : null)}${v("1 mês", varDias(p, 31))}${v("1 ano", varDias(p, 365))}</div>
+    <div class="fa"><button class="btn sm" onclick="comprarFav('${id}')">Registar compra</button><button class="btn sm" onclick="abrirAlerta('${id}')"><svg class="i"><use href="#i-bell"/></svg>Alerta</button><button class="btn sm" onclick="seguir('${id}')" aria-label="Remover ${id} dos favoritos">Remover</button></div></article>`; };
+  m.innerHTML = `<div class="head"><div><span class="eyebrow">Para comprar no futuro</span><h1>Favoritos</h1></div></div>
+  <div class="card" style="margin-bottom:18px"><label class="f">Adicionar ETF ou ação<input class="in" id="fBusca" placeholder="Nome ou símbolo" autocomplete="off" oninput="buscarFav(this.value)"></label><div id="fRes" class="results hide" style="margin-top:6px"></div></div>
+  ${atualizarSeguir.erro && ls.length ? `<p class="down" role="status">Não consegui atualizar os preços: ${esc(atualizarSeguir.erro)}</p>` : ""}
+  ${ls.length ? ["ETFs","Ações","Outros"].map(g => { const l = ls.filter(x => grupoFav(x) === g).sort((a, b) => a.id.localeCompare(b.id)); return l.length ? `<div class="sec-t">${g} (${l.length})</div><div class="fgrid">${l.map(card).join("")}</div>` : ""; }).join("")
+    : `<div class="card empty"><p class="muted">Ainda não tens favoritos. Procura acima um ETF ou uma ação que queiras acompanhar.</p></div>`}`;
 }
+function comprarFav(sym){ const x = seguidos().find(y => y.id === sym) || {}, p = PS.precos[sym] || {}; abrirOp(null, {sym, nome:p.nome || x.nome || sym, tipoY:x.tipoY || p.tipoY || ""}); }
+let buscaFavT = null, buscaFavN = 0;
+function buscarFav(q){
+  clearTimeout(buscaFavT); const n = ++buscaFavN, box = $("#fRes");
+  if (q.trim().length < 2){ box.classList.add("hide"); return; }
+  buscaFavT = setTimeout(async () => {
+    box.classList.remove("hide"); box.innerHTML = `<div style="padding:12px" class="muted">A procurar…</div>`;
+    try{ const j = await api("/api/pesquisa", {q}); if (n !== buscaFavN) return; buscarFav._res = j.res || [];
+      /* mousedown sem perder o foco: senão a página redesenha-se antes do toque chegar ao botão */
+      box.innerHTML = buscarFav._res.map((r, i) => `<button type="button" onmousedown="event.preventDefault()" onclick="addFav(${i})"><span><span class="tk">${esc(r.sym)}</span> <span class="sub">${esc(r.nome)}</span></span><span class="sub">${aSeguir(r.sym) ? "já é favorito" : esc(r.bolsa)}</span></button>`).join("") || `<div style="padding:12px" class="muted">Nada encontrado.</div>`; }
+    catch(e){ if (n === buscaFavN) box.innerHTML = `<div style="padding:12px" class="down">${esc(e.message)}</div>`; }
+  }, 350);
+}
+function addFav(i){ const r = (buscarFav._res || [])[i]; if (!r) return; if (aSeguir(r.sym)) return toast(`${r.sym} já está nos favoritos.`); seguir(r.sym, r.nome, r.tipoY); }
 
 /* ---------- CALENDÁRIO ---------- */
 let CAL = store.get("cart.cal", {cal:{}, quando:0, chave:""});
@@ -1954,7 +1994,7 @@ function eventosCal(dias){
       if (d.ex >= hojeD && d.ex <= fim) out.push({data:d.ex, sym:c.sym, tipo:"ex", txt:`Data ex-dividendo${d.estimado ? " (estimada)" : ""}`, valor:v, est:d.estimado});
       if (d.pag && d.pag >= hojeD && d.pag <= fim) out.push({data:d.pag, sym:c.sym, tipo:"pag", txt:"Pagamento do dividendo", valor:v});
     });
-    (c.resultados || []).forEach(d => { if (d >= hojeD && d <= fim) out.push({data:d, sym:c.sym, tipo:"res", txt:p ? "Resultados trimestrais" : "Resultados trimestrais (a seguir)"}); });
+    (c.resultados || []).forEach(d => { if (d >= hojeD && d <= fim) out.push({data:d, sym:c.sym, tipo:"res", txt:p ? "Resultados trimestrais" : "Resultados trimestrais (favorito)"}); });
   });
   return out.sort((a, b) => a.data.localeCompare(b.data));
 }
@@ -2057,7 +2097,6 @@ function vAnalise(m){
   const meus = [...new Set(posicoes().filter(p => p.qtd > 0).map(p => p.sym).concat(seguidos().map(x => x.id)))];
   const sym = ARG || meus[0] || "";
   m.innerHTML = `<div class="head"><div><span class="eyebrow">Análise</span><h1>Análise de ativos</h1></div></div>
-  ${seguirBloco()}
   <div class="card" style="margin-bottom:14px;display:flex;flex-direction:column;gap:12px">
     ${meus.length ? `<div class="chips">${meus.map(s => `<a class="chip ${s === sym ? "on" : ""}" style="display:inline-flex;align-items:center;text-decoration:none;color:inherit" href="#analise/${encodeURIComponent(s)}">${esc(s)}</a>`).join("")}</div>` : ""}
     <div style="position:relative"><label class="f">Analisar outro ativo<input class="in" id="aBusca" placeholder="Procura uma ação, ETF, REIT ou cripto" autocomplete="off" oninput="buscarAn(this.value)"></label><div id="aRes" class="results hide" style="margin-top:6px"></div></div>
@@ -2098,7 +2137,7 @@ async function carregarAnalise(sym){
       <div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap"><span class="mono" style="font-size:30px;font-weight:600">${fmtPreco(p.preco, p.moeda)}</span><span class="mono ${tone(varDia)}">${pctS(varDia)} ${p.sessao ? esc(p.sessao) : "hoje"}</span>
       ${pos ? `<span class="muted" style="font-size:14px">A tua posição: ${eur(pos.valor)} · <span class="mono ${tone(pos.rend)}">${pctS(pos.rend)}</span></span>` : ""}</div>
     </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="abrirAlerta('${esc(sym)}')"><svg class="i"><use href="#i-bell"/></svg>Criar alerta</button>${pos ? "" : `<button class="btn" onclick="seguir('${esc(sym)}', '${esc(String(p.nome).replace(/'/g, ""))}')"><svg class="i"><use href="#i-eye"/></svg>${aSeguir(sym) ? "Deixar de seguir" : "Seguir"}</button><button class="btn" onclick='abrirOp(null, ${esc(JSON.stringify({sym, nome:p.nome, tipoY:p.tipoY}))})'><svg class="i"><use href="#i-plus"/></svg>Adicionar à carteira</button>`}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="abrirAlerta('${esc(sym)}')"><svg class="i"><use href="#i-bell"/></svg>Criar alerta</button>${pos ? "" : `<button class="btn" onclick="seguir('${esc(sym)}', '${esc(String(p.nome).replace(/'/g, ""))}', '${esc(p.tipoY || "")}')"><svg class="i"><use href="#i-star"/></svg>${aSeguir(sym) ? "Remover dos favoritos" : "Adicionar aos favoritos"}</button><button class="btn" onclick='abrirOp(null, ${esc(JSON.stringify({sym, nome:p.nome, tipoY:p.tipoY}))})'><svg class="i"><use href="#i-plus"/></svg>Adicionar à carteira</button>`}</div>
   </div>
   <div class="row">
     <div class="f2" style="display:flex;flex-direction:column;gap:14px;min-width:0">
