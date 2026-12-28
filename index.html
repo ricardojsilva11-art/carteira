@@ -126,14 +126,6 @@ select.in.sel-sm{min-height:34px;height:34px;width:auto;padding:0 30px 0 12px;fo
 .fav .fv{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font-size:13px}
 .fav .fv span{display:block}.fav .fv span:first-child{color:var(--txt3);font-size:12px}
 .fav .fa{display:flex;gap:8px;flex-wrap:wrap}.fav .fa .btn{min-height:44px;flex:1 1 auto;padding:0 8px}
-/* assinaturas */
-@media (max-width:600px){.metrics>.asp{grid-column:1/-1}}
-.asl{display:flex;flex-direction:column;padding:4px 16px}
-.asr{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:10px 0;background:none;border:0;border-bottom:1px solid var(--line);color:inherit;font:inherit;text-align:left;cursor:pointer}
-.asr:last-child{border-bottom:0}
-.asr .an{flex:1;min-width:0}.asr .an b{display:block;font-weight:600;overflow-wrap:anywhere}
-.asr .av{text-align:right;white-space:nowrap}.asr .av b{display:block;font-weight:600}
-.asr .perto{color:var(--warn,#f5b642)}
 /* faixa com os ativos */
 .watch{display:flex;gap:12px;overflow-x:auto;scrollbar-width:thin;padding-bottom:4px;scroll-snap-type:x proximity}
 .wcard{flex:0 0 250px;display:flex;align-items:center;gap:10px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg2);color:inherit;font:inherit;cursor:pointer;text-align:left;scroll-snap-align:start;transition:border-color .15s}
@@ -479,7 +471,7 @@ const COR_SETOR = {"Tecnologia":"#6EA8FE","Saúde":"#F27E9B","Financeiro":"#4FC1
 const TIPOS = ["Ação","ETF","REIT","Cripto","Obrigações","Fundo"];
 const COR_TIPO = {"Ação":"#4FC1B0","ETF":"#6EA8FE","REIT":"#B48CF2","Cripto":"#F7931A","Obrigações":"#9DB4FF","Fundo":"#E8D36A"};
 /* [id, nome, ícone, grupo] — «posicoes» é a Carteira (mantém o endereço antigo #posicoes) */
-const VIEWS = [["painel","Painel","i-painel","p"],["posicoes","Carteira","i-pos","p"],["ativos","Ativos","i-ativos","p"],["favoritos","Favoritos","i-star","p"],["movimentos","Movimentações","i-mov","p"],["dividendos","Dividendos","i-div","p"],["assinaturas","Assinaturas","i-sync","p"],
+const VIEWS = [["painel","Painel","i-painel","p"],["posicoes","Carteira","i-pos","p"],["ativos","Ativos","i-ativos","p"],["favoritos","Favoritos","i-star","p"],["movimentos","Movimentações","i-mov","p"],["dividendos","Dividendos","i-div","p"],
   ["analises","Análises","i-an","a"],["exposicao","Exposição e plano","i-exp","a"],["analise","Análise de ativos","i-act","a"],["sugestoes","Sugestões IA","i-ia","a"],["simuladores","Simuladores","i-calc","a"],["definicoes","Configurações","i-def","c"]];
 const ALIAS = {carteira:"posicoes", movimentacoes:"movimentos", configuracoes:"definicoes", definicoes:"definicoes"};
 
@@ -926,7 +918,7 @@ function renderBg(){
   render();
 }
 /* separadores escondidos e janelas minimizadas: escolhas deste aparelho */
-const OPCIONAIS = [["ativos","Ativos"],["favoritos","Favoritos"],["movimentos","Movimentações"],["dividendos","Dividendos"],["assinaturas","Assinaturas"],["analises","Análises"],["exposicao","Exposição e plano"],["analise","Análise de ativos"],["sugestoes","Sugestões IA"],["simuladores","Simuladores"]];
+const OPCIONAIS = [["ativos","Ativos"],["favoritos","Favoritos"],["movimentos","Movimentações"],["dividendos","Dividendos"],["analises","Análises"],["exposicao","Exposição e plano"],["analise","Análise de ativos"],["sugestoes","Sugestões IA"],["simuladores","Simuladores"]];
 const ocultos = () => store.get("cart.ocultos", []);
 function alternarSeparador(v, mostrar){ const o = ocultos().filter(x => x !== v); if (!mostrar) o.push(v); store.set("cart.ocultos", o); render(); }
 function alternarMenu(){ const v = !document.body.classList.contains("menu-min"); document.body.classList.toggle("menu-min", v); store.set("cart.menuMin", v); const b = $("#btnMenu"); if (b) b.title = v ? "Expandir menu" : ""; setTimeout(() => Object.values(charts).forEach(c => c.resize()), 220); }
@@ -953,7 +945,7 @@ function ativarMinimizar(root){
 function render(){
   aplicarTema(); navs();
   const m = $("#main");
-  const f = {painel:vPainel, posicoes:vPosicoes, ativos:vAtivos, favoritos:vFavoritos, movimentos:vMovimentos, dividendos:vDividendos, assinaturas:vAssinaturas, analises:vAnalises, exposicao:vExposicao, analise:vAnalise, sugestoes:vSugestoes, simuladores:vSimuladores, definicoes:vDefinicoes}[VIEW];
+  const f = {painel:vPainel, posicoes:vPosicoes, ativos:vAtivos, favoritos:vFavoritos, movimentos:vMovimentos, dividendos:vDividendos, analises:vAnalises, exposicao:vExposicao, analise:vAnalise, sugestoes:vSugestoes, simuladores:vSimuladores, definicoes:vDefinicoes}[VIEW];
   f(m); footer();
   /* transição suave só quando se muda de página (não nas atualizações de fundo) */
   if (render._v !== VIEW){ render._v = VIEW; m.classList.remove("pg-in"); void m.offsetWidth; m.classList.add("pg-in"); }
@@ -1983,59 +1975,6 @@ function buscarFav(q){
   }, 350);
 }
 function addFav(i){ const r = (buscarFav._res || [])[i]; if (!r) return; if (aSeguir(r.sym)) return toast(`${r.sym} já está nos favoritos.`); seguir(r.sym, r.nome, r.tipoY); }
-
-/* ---------- ASSINATURAS (coleção «assinaturas»; a app Hoje lê-a para avisar das renovações) ---------- */
-const FREQ = {mensal:[1,"por mês"], trimestral:[3,"por trimestre"], semestral:[6,"por semestre"], anual:[12,"por ano"]};
-const freqDe = a => FREQ[a.freq] || FREQ.mensal;
-/* próxima cobrança a contar de hoje: soma meses à data de base, sem passar do fim do mês */
-function proxCobranca(a, ref = hoje()){
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(a.data || "")) return "";
-  const [y, m, d] = a.data.split("-").map(Number), n = freqDe(a)[0];
-  for (let k = 0; k < 1200; k++){
-    const t = new Date(Date.UTC(y, m - 1 + k * n, 1)), ult = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate();
-    t.setUTCDate(Math.min(d, ult)); const x = t.toISOString().slice(0, 10);
-    if (x >= ref) return x;
-  }
-  return "";
-}
-const assinMes = l => l.reduce((t, a) => t + (+a.valor || 0) / freqDe(a)[0], 0);
-function vAssinaturas(m){
-  const h = hoje(), ls = vivos("assinaturas").map(a => ({a, prox:proxCobranca(a, h)})).sort((x, y) => (x.prox || "9").localeCompare(y.prox || "9"));
-  const mes = assinMes(ls.map(x => x.a)), p = ls.find(x => x.prox), dias = d => Math.round((Date.parse(d) - Date.parse(h)) / 864e5);
-  const falta = d => { const n = dias(d); return n === 0 ? "hoje" : n === 1 ? "amanhã" : `daqui a ${n} dias`; };
-  m.innerHTML = `<div class="head"><div><span class="eyebrow">Pagamentos que se repetem</span><h1>Assinaturas</h1></div><button class="btn pri" onclick="abrirAssin()"><svg class="i"><use href="#i-plus"/></svg>Adicionar</button></div>
-  ${ls.length ? `<div class="card" style="margin-bottom:18px"><div class="metrics">
-    <div><span class="n">Por mês</span><span class="v mono">${eur(mes)}</span></div>
-    <div><span class="n">Por ano</span><span class="v mono">${eur(mes * 12)}</span></div>
-    ${p ? `<div class="asp"><span class="n">Próxima cobrança</span><span class="v">${esc(p.a.nome)}</span><span class="sub">${dataPT(p.prox)}, ${falta(p.prox)}</span></div>` : ""}</div></div>
-  <div class="card asl">${ls.map(({a, prox}) => `<button type="button" class="asr" onclick="abrirAssin('${esc(a.id)}')"><span class="an"><b>${esc(a.nome)}</b><span class="sub ${prox && dias(prox) <= (+a.aviso || 3) ? "perto" : ""}">${prox ? `${dataPT(prox)}, ${falta(prox)}` : "Sem data"}</span></span><span class="av"><b class="mono">${eur(a.valor)}</b><span class="sub">${freqDe(a)[1]}</span></span></button>`).join("")}</div>`
-  : `<div class="card empty"><p class="muted">Ainda não tens assinaturas. Adiciona a primeira para veres quanto pagas por mês.</p></div>`}`;
-}
-function abrirAssin(id){
-  const a = id ? vivos("assinaturas").find(x => x.id === id) : null;
-  dlg(`<h3>${a ? "Editar assinatura" : "Nova assinatura"}</h3>
-  <label class="f">Nome<input class="in" id="asN" maxlength="60" autocomplete="off" placeholder="Ex.: Netflix" value="${a ? esc(a.nome) : ""}"></label>
-  <div class="fgrid">
-    <label class="f">Valor em euros<input class="in mono" id="asV" inputmode="decimal" placeholder="Ex.: 12,99" value="${a ? String(a.valor).replace(".", ",") : ""}"></label>
-    <label class="f">Paga-se<select class="in" id="asF">${[["mensal","Todos os meses"],["trimestral","De 3 em 3 meses"],["semestral","De 6 em 6 meses"],["anual","Uma vez por ano"]].map(([k, t]) => `<option value="${k}" ${(a ? a.freq : "mensal") === k ? "selected" : ""}>${t}</option>`).join("")}</select></label>
-    <label class="f">Próxima cobrança<input class="in" id="asD" type="date" value="${a ? proxCobranca(a) : hoje()}"></label>
-    <label class="f">Avisar quantos dias antes<input class="in mono" id="asA" type="number" min="1" max="60" value="${a ? +a.aviso || 3 : 3}"></label>
-  </div>
-  <div class="acts">${a ? `<button class="btn" style="margin-right:auto;color:var(--down)" onclick="apagarAssin('${esc(a.id)}')">Apagar</button>` : ""}<button class="btn" onclick="fecharDlg()">Cancelar</button><button class="btn pri" onclick="guardarAssin('${a ? esc(a.id) : ""}')">Guardar</button></div>`);
-  if (!a) setTimeout(() => $("#asN").focus(), 50);
-}
-function guardarAssin(id){
-  const nome = $("#asN").value.trim(), valor = num($("#asV").value), data = $("#asD").value, freq = $("#asF").value;
-  if (!nome) return toast("Escreve o nome da assinatura.");
-  if (!(valor > 0)) return toast("Escreve o valor em euros.");
-  if (!data) return toast("Escolhe a data da próxima cobrança.");
-  const v = id ? vivos("assinaturas").find(x => x.id === id) : null;
-  /* se a data não mudou, fica a data de base (guarda o dia 31 nos meses curtos) */
-  const base = v && v.freq === freq && proxCobranca(v) === data ? v.data : data;
-  upsert("assinaturas", {id:id || uid(), nome, valor:Math.round(valor * 100) / 100, freq, data:base, aviso:Math.min(60, Math.max(1, Math.round(+$("#asA").value) || 3)), del:false});
-  fecharDlg(); render(); toast("Assinatura guardada.");
-}
-function apagarAssin(id){ if (!confirm("Apagar esta assinatura?")) return; upsert("assinaturas", Object.assign({}, vivos("assinaturas").find(x => x.id === id), {del:true})); fecharDlg(); render(); toast("Assinatura apagada."); }
 
 /* ---------- CALENDÁRIO ---------- */
 let CAL = store.get("cart.cal", {cal:{}, quando:0, chave:""});

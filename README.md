@@ -13,7 +13,7 @@ App pessoal para acompanhar investimentos (ações, ETFs, REITs e cripto), sincr
 - Importação de extratos de corretoras (CSV, Excel, PDF ou imagem) com revisão antes de guardar.
 - Exposição real por dentro dos ETFs (empresas e países), plano de investimento com distribuição alvo e sugestão mensal a partir do vencimento (via app dia.).
 - Rentabilidade ponderada no tempo, TIR anual e comparação com o MSCI World / S&P 500 / FTSE All-World.
-- Separação por corretora, página Favoritos (ETFs e ações para comprar no futuro), página Assinaturas (pagamentos que se repetem), calendário de dividendos e resultados, resumo semanal com IA.
+- Separação por corretora, página Favoritos (ETFs e ações para comprar no futuro), calendário de dividendos e resultados, resumo semanal com IA.
 - Notificações (Web Push): alertas de preço, variações fortes, dividendos (data ex e pagamento), resultados e resumo de domingo.
 - Crescimento previsto: simulação a 5/10/20 anos com o histórico mensal de cada ativo (em euros, com dividendos), teste com os últimos 10 anos e comentário da IA.
 - Independência financeira (FIRE): número FIRE pela regra dos 4% (ou 3,5%/3%), ano provável/pessimista/otimista em euros de hoje e efeito de investir mais 100 €/mês.
